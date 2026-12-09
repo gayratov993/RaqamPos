@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Check, Plus, ShieldCheck } from 'lucide-react';
 import {
   formatUZS,
+  hasPermission,
   ROLE_LABELS,
   TARIFF_PLANS,
   type TariffPlanId,
@@ -18,6 +19,10 @@ import { showToast } from '../store/slices/uiSlice';
 
 export const StaffView: React.FC = () => {
   const dispatch = useAppDispatch();
+  const currentUser = useAppSelector((s) => s.auth.user);
+  const isOwner = currentUser?.role === 'owner';
+  const canManageBranches = currentUser ? hasPermission(currentUser.role, 'branches:manage') : false;
+  const canReadAudit = currentUser ? hasPermission(currentUser.role, 'audit:read') : false;
   const { staff, branches, auditLogs, subscription } = useAppSelector((s) => s.workspace);
   const plan = TARIFF_PLANS[subscription.planId];
 
@@ -133,7 +138,7 @@ export const StaffView: React.FC = () => {
                   onChange={(e) => setRole(e.target.value as UserRole)}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
                 >
-                  <option value="manager">Menejer</option>
+                  {isOwner && <option value="manager">Menejer</option>}
                   <option value="cashier">Kassir</option>
                   <option value="warehouse">Omborchi</option>
                 </select>
@@ -187,7 +192,7 @@ export const StaffView: React.FC = () => {
                       <p className="font-mono text-xs text-slate-500">@{u.username}</p>
                     </td>
                     <td className="px-5 py-3">
-                      {u.role === 'owner' ? (
+                      {u.role === 'owner' || (!isOwner && u.role === 'manager') ? (
                         <span className="text-xs font-semibold text-slate-900">{ROLE_LABELS[u.role]}</span>
                       ) : (
                         <select
@@ -198,7 +203,7 @@ export const StaffView: React.FC = () => {
                           }
                           className="rounded border border-slate-300 px-2 py-1 text-xs"
                         >
-                          <option value="manager">Menejer</option>
+                          {isOwner && <option value="manager">Menejer</option>}
                           <option value="cashier">Kassir</option>
                           <option value="warehouse">Omborchi</option>
                         </select>
@@ -210,7 +215,7 @@ export const StaffView: React.FC = () => {
                       </span>
                     </td>
                     <td className="px-5 py-3 text-right">
-                      {u.role !== 'owner' && (
+                      {u.role !== 'owner' && (isOwner || u.role !== 'manager') && (
                         <button
                           type="button"
                           onClick={() => dispatch(updateStaff({ id: u.id, active: !u.active }))}
@@ -228,7 +233,8 @@ export const StaffView: React.FC = () => {
         </div>
       </div>
 
-      {/* Branches Section */}
+      {/* Branches Section (Owner only) */}
+      {canManageBranches && (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="lg:col-span-5 rounded-xl border border-slate-200 bg-white p-6">
           <div className="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -296,8 +302,10 @@ export const StaffView: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
-      {/* Audit Log */}
+      {/* Audit Log (Owner only) */}
+      {canReadAudit && (
       <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
         <div className="flex items-center gap-2 border-b border-slate-200 px-5 py-4">
           <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -330,6 +338,7 @@ export const StaffView: React.FC = () => {
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 };

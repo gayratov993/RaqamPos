@@ -8,7 +8,7 @@ import { WorkspaceShell } from './components/WorkspaceShell';
 
 export default function App() {
   const dispatch = useAppDispatch();
-  const { token, user, statusChecked } = useAppSelector((s) => s.auth);
+  const { token, user, isDemoMode, statusChecked } = useAppSelector((s) => s.auth);
   const { surface } = useAppSelector((s) => s.ui);
 
   useEffect(() => {
@@ -19,7 +19,7 @@ export default function App() {
     }
   }, [dispatch]);
 
-  const isAuthenticated = Boolean(token && user);
+  const isAuthenticated = Boolean(user && (token || isDemoMode));
 
   if (surface === 'workspace' && isAuthenticated) {
     return <WorkspaceShell />;

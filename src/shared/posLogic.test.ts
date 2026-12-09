@@ -184,6 +184,9 @@ test('computeShiftZReport aggregates sales, refunds, and expected cash', () => {
 test('RBAC and tariff limits enforce strict role and plan boundaries', () => {
   assert.equal(hasPermission('cashier', 'pos:sell'), true);
   assert.equal(hasPermission('cashier', 'tariffs:manage'), false);
+  assert.equal(hasPermission('cashier', 'staff:manage'), false);
+  assert.equal(hasPermission('manager', 'staff:manage'), true);
+  assert.equal(hasPermission('manager', 'tariffs:manage'), false);
   assert.equal(hasPermission('warehouse', 'inventory:write'), true);
   assert.equal(hasPermission('warehouse', 'pos:sell'), false);
   assert.equal(hasPermission('owner', 'tariffs:manage'), true);

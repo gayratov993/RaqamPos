@@ -38,6 +38,7 @@ const NAV_ITEMS: {
 export const WorkspaceShell: React.FC = () => {
   const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
+  const isDemoMode = useAppSelector((s) => s.auth.isDemoMode);
   const { loaded, loading, branches, activeBranchId, businessName, subscription } = useAppSelector(
     (s) => s.workspace
   );
@@ -93,7 +94,9 @@ export const WorkspaceShell: React.FC = () => {
           >
             RaqamPOS
           </button>
-          <span className="text-xs font-medium text-emerald-400">{activePlan.name}</span>
+          <span className="text-xs font-medium text-emerald-400">
+            {isDemoMode ? 'Sinov' : activePlan.name}
+          </span>
         </div>
 
         <div className="mt-4">
@@ -143,7 +146,7 @@ export const WorkspaceShell: React.FC = () => {
       <div className="border-t border-slate-800 pt-4">
         <p className="truncate text-sm font-semibold text-white">{user.fullName}</p>
         <p className="text-xs text-slate-400">
-          {ROLE_LABELS[user.role]} · @{user.username}
+          {ROLE_LABELS[user.role]} · {isDemoMode ? 'Sinov rejimi' : `@${user.username}`}
         </p>
         <button
           type="button"
@@ -151,7 +154,7 @@ export const WorkspaceShell: React.FC = () => {
           className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-800"
         >
           <LogOut className="h-4 w-4" />
-          <span>Tizimdan chiqish</span>
+          <span>{isDemoMode ? 'Sinovdan chiqish' : 'Tizimdan chiqish'}</span>
         </button>
       </div>
     </div>
@@ -192,6 +195,7 @@ export const WorkspaceShell: React.FC = () => {
             <div className="min-w-0">
               <p className="truncate text-xs text-slate-500">
                 {businessName} / {currentTabMeta?.label}
+                {isDemoMode ? ' · Sinov rejimi' : ''}
               </p>
               <h1 className="truncate font-display text-lg font-bold text-slate-900">
                 {currentTabMeta?.label}
@@ -199,13 +203,28 @@ export const WorkspaceShell: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => dispatch(setSurface('landing'))}
-            className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            Bosh sahifa
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {isDemoMode && (
+              <button
+                type="button"
+                onClick={() => {
+                  dispatch(logout());
+                  dispatch(resetWorkspace());
+                  dispatch(setSurface('auth'));
+                }}
+                className="rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 whitespace-nowrap"
+              >
+                Real kirish
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => dispatch(setSurface('landing'))}
+              className="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              Bosh sahifa
+            </button>
+          </div>
         </header>
 
         {toast && (

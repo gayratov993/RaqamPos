@@ -50,7 +50,8 @@ const ROLE_MATRIX: { capability: string; owner: boolean; manager: boolean; cashi
   { capability: 'Ombor kirimi, chiqimi va inventarizatsiya', owner: true, manager: true, cashier: false, warehouse: true },
   { capability: 'Moliyaviy tahlil va sof foyda hisobotlari', owner: true, manager: true, cashier: false, warehouse: false },
   { capability: 'AI Biznes-tahlilchi (High Thinking Mode)', owner: true, manager: true, cashier: false, warehouse: false },
-  { capability: 'Xodimlar, filiallar, tariflar va audit jurnali', owner: true, manager: false, cashier: false, warehouse: false },
+  { capability: 'Kassir va omborchi hisoblarini ochish', owner: true, manager: true, cashier: false, warehouse: false },
+  { capability: 'Filiallar, tariflar va xavfsizlik audit jurnali', owner: true, manager: false, cashier: false, warehouse: false },
 ];
 
 export const LandingPage: React.FC<{ isAuthenticated: boolean }> = ({ isAuthenticated }) => {

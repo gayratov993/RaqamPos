@@ -59,8 +59,51 @@ function isNonNegativeFinite(val: unknown): val is number {
   return typeof val === 'number' && Number.isFinite(val) && val >= 0;
 }
 
+async function ensureEnvRoleAccountsIfEmpty() {
+  const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+  if (!envPasscode || envPasscode.length === 0) return;
+  const current = loadDatabase();
+  if (current.users.length > 0) return;
+
+  await mutateDatabase((db) => {
+    if (db.users.length > 0) return;
+    const now = new Date().toISOString();
+    const defaultBranchId = db.branches[0]?.id ?? 'br-chilonzor';
+    const presets: { id: string; username: string; fullName: string; role: UserRole }[] = [
+      { id: 'usr-env-owner', username: 'owner', fullName: 'Tizim Egasi', role: 'owner' },
+      { id: 'usr-env-manager', username: 'menejer', fullName: 'Sardor Alimov', role: 'manager' },
+      { id: 'usr-env-cashier', username: 'kassir', fullName: 'Madina Rustamova', role: 'cashier' },
+      { id: 'usr-env-warehouse', username: 'omborchi', fullName: 'Bekzod Tursunov', role: 'warehouse' },
+    ];
+    for (const preset of presets) {
+      db.users.push({
+        id: preset.id,
+        username: preset.username,
+        fullName: preset.fullName,
+        role: preset.role,
+        branchId: defaultBranchId,
+        passwordHash: hashPassword(envPasscode),
+        active: true,
+        createdAt: now,
+      });
+    }
+    db.ownerClaimed = true;
+    db.auditLogs.unshift({
+      id: createId('aud'),
+      actorId: 'system',
+      actorName: 'Sistema',
+      actorRole: 'owner',
+      action: 'ROLES_INITIALIZED',
+      target: 'owner, menejer, kassir, omborchi',
+      details: 'Barcha 4 rol uchun boshlang‘ich hisoblar xavfsiz xesh bilan yaratildi',
+      createdAt: now,
+    });
+  });
+}
+
 async function startServer() {
   loadDatabase();
+  await ensureEnvRoleAccountsIfEmpty();
 
   const app = express();
   app.disable('x-powered-by');
@@ -106,7 +149,7 @@ async function startServer() {
       return;
     }
 
-    const { fullName, username, password, businessName } = req.body ?? {};
+    const { fullName, username, password, businessName, createRoleAccounts } = req.body ?? {};
     if (!isSafeString(fullName, 2, 80) || !isSafeString(username, 3, 40) || !isSafeString(password, 6, 100)) {
       res.status(400).json({ error: 'Ism (kamida 2 belgi), login (kamida 3 belgi) va parol (kamida 6 belgi) to‘liq kiritilishi shart.' });
       return;
@@ -128,17 +171,41 @@ async function startServer() {
         if (isSafeString(businessName, 2, 80)) {
           db.businessName = businessName.trim();
         }
+        const passwordHash = hashPassword(password);
         const ownerUser: StoredStaffUser = {
           id: createId('usr'),
           username: cleanUsername,
           fullName: fullName.trim(),
           role: 'owner',
           branchId: defaultBranchId,
-          passwordHash: hashPassword(password),
+          passwordHash,
           active: true,
           createdAt: now,
         };
         db.users.push(ownerUser);
+
+        if (createRoleAccounts === true) {
+          const presets: { username: string; fullName: string; role: UserRole }[] = [
+            { username: 'menejer', fullName: 'Sardor Alimov (Menejer)', role: 'manager' },
+            { username: 'kassir', fullName: 'Madina Rustamova (Kassir)', role: 'cashier' },
+            { username: 'omborchi', fullName: 'Bekzod Tursunov (Omborchi)', role: 'warehouse' },
+          ];
+          for (const preset of presets) {
+            if (preset.username !== cleanUsername && !db.users.some((u) => u.username === preset.username)) {
+              db.users.push({
+                id: createId('usr'),
+                username: preset.username,
+                fullName: preset.fullName,
+                role: preset.role,
+                branchId: defaultBranchId,
+                passwordHash,
+                active: true,
+                createdAt: now,
+              });
+            }
+          }
+        }
+
         db.ownerClaimed = true;
         db.auditLogs.unshift({
           id: createId('aud'),
@@ -147,7 +214,9 @@ async function startServer() {
           actorRole: 'owner',
           action: 'OWNER_CLAIMED',
           target: ownerUser.username,
-          details: 'Tizim egasi hisobi yaratildi va faollashtirildi',
+          details: createRoleAccounts
+            ? 'Tizim egasi va rollar (menejer, kassir, omborchi) yaratildi'
+            : 'Tizim egasi hisobi yaratildi va faollashtirildi',
           createdAt: now,
         });
         return { conflict: false as const, ownerUser };
@@ -237,7 +306,7 @@ async function startServer() {
     const db = loadDatabase();
     const role = req.authUser!.role;
     const canSeeAnalytics = role === 'owner' || role === 'manager';
-    const canSeeStaff = role === 'owner';
+    const canSeeStaff = role === 'owner' || role === 'manager';
     const canSeeAudit = role === 'owner';
 
     res.json({
@@ -693,7 +762,7 @@ async function startServer() {
     res.json({ receipt: outcome.receipt, products: outcome.products });
   });
 
-  // Staff & Roles Management (Owner only)
+  // Staff & Roles Management (Owner: manager/cashier/warehouse; Manager: cashier/warehouse only)
   app.post('/api/staff', requireAuth, requirePermission('staff:manage'), async (req: AuthenticatedRequest, res) => {
     const { fullName, username, password, role, branchId } = req.body ?? {};
     if (!isSafeString(fullName, 2, 80) || !isSafeString(username, 3, 40) || !isSafeString(password, 6, 100)) {
@@ -702,6 +771,10 @@ async function startServer() {
     }
     if (!isValidRole(role) || role === 'owner') {
       res.status(400).json({ error: 'Xodim roli menejer, kassir yoki omborchi bo‘lishi kerak.' });
+      return;
+    }
+    if (req.authUser!.role !== 'owner' && role === 'manager') {
+      res.status(403).json({ error: 'Menejer faqat Kassir yoki Omborchi hisobini ochishi mumkin.' });
       return;
     }
 
@@ -768,9 +841,15 @@ async function startServer() {
       if (target.role === 'owner') {
         return { error: 'Tizim egasi rolini o‘zgartirish mumkin emas.', status: 403 as const };
       }
+      if (req.authUser!.role !== 'owner' && target.role === 'manager') {
+        return { error: 'Menejer hisobini faqat Tizim egasi tahrirlashi mumkin.', status: 403 as const };
+      }
       if (role !== undefined) {
         if (!isValidRole(role) || role === 'owner') {
           return { error: 'Noto‘g‘ri rol.', status: 400 as const };
+        }
+        if (req.authUser!.role !== 'owner' && role === 'manager') {
+          return { error: 'Menejer xodimga Menejer rolini bera olmaydi.', status: 403 as const };
         }
         target.role = role;
       }
@@ -1000,8 +1079,8 @@ async function startServer() {
     }
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`RaqamPOS server listening on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, () => {
+    console.log(`RaqamPOS server listening on http://localhost:${PORT} (http://127.0.0.1:${PORT})`);
   });
 }
 

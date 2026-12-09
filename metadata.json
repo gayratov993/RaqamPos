@@ -1,0 +1,8 @@
+{
+  "name": "RaqamPOS",
+  "description": "Toshkent va O'zbekiston bizneslari uchun bulutli POS terminal, ombor nazorati, smenalar, tariflar va ko'p rolli savdo boshqaruv tizimi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
